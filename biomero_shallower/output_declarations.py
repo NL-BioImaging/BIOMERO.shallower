@@ -24,6 +24,24 @@ from rocrate.rocrate import ROCrate
 from rocrate.utils import as_list
 
 
+CRATE_METADATA_NAME = "ro-crate-metadata.json"
+
+
+def _crate_metadata_path(root: Path) -> Path | None:
+    """
+    Return the crate describing a returned store: next to it, else inside it.
+
+    Args:
+        root (Path): The returned store directory.
+
+    Returns:
+        Path | None:
+            The ``ro-crate-metadata.json`` file, or None if there is none.
+    """
+    paths = (root.parent / CRATE_METADATA_NAME, root / CRATE_METADATA_NAME)
+    return next((path for path in paths if path.is_file()), None)
+
+
 def _read_crate(path: Path) -> ROCrate:
     """
     Load an RO-Crate, rejecting duplicate or ambiguous entity IDs.
@@ -108,6 +126,29 @@ def _artifact_stem(value: str) -> str:
     return name
 
 
+def _input_file_name(entity: Entity) -> str | None:
+    """
+    Return the file name of a run input, in the crate or referenced outside it.
+
+    Args:
+        entity (Entity): A ``CreateAction.object`` entity.
+
+    Returns:
+        str | None:
+            The input's file name, or None for URLs and entities without a
+            usable location.
+    """
+    if not entity.id.startswith("#"):
+        return _local_path(entity.id)
+    # RO-Crate describes a file deliberately left outside the crate with a
+    # local '#' id and its location in 'localPath' (fair-metadata-integration
+    # does this for inputs it does not copy). Only its name binds the input.
+    location = entity.get("localPath") or entity.get("name")
+    if not isinstance(location, str) or not location:
+        return None
+    return PurePosixPath(location.replace("\\", "/")).name
+
+
 def same_input_artifact(left: str | None, right: str | None) -> bool:
     """
     Whether two artifact names are the same input in different formats.
@@ -139,8 +180,7 @@ def references_omitted_files(root: Path, omitted: Sequence[Path]) -> bool:
         bool:
             True if the crate references an omitted file, or cannot be read.
     """
-    path = next((path for path in (root.parent / "ro-crate-metadata.json",
-                                  root / "ro-crate-metadata.json") if path.is_file()), None)
+    path = _crate_metadata_path(root)
     if path is None:
         return False
     try:
@@ -166,6 +206,10 @@ def declared_label_input(
     """
     Return one bound input only for explicit, consistent label-level outputs.
 
+    A ``CreateAction`` declares the labels: its ``result`` names label nodes of
+    the store that the crate's root lists in ``hasPart``, and its ``object``
+    inputs, in the crate or referenced by ``localPath``, match exactly one
+    canonical input by file name.
     Root-level output declarations or an ambiguous input/action are insufficient.
     Other results and sidecars are outside this decision and always retained.
 
@@ -180,8 +224,7 @@ def declared_label_input(
             The single bound canonical input, or None if the declarations are
             absent, ambiguous or unreadable.
     """
-    paths = (root.parent / "ro-crate-metadata.json", root / "ro-crate-metadata.json")
-    path = next((path for path in paths if path.is_file()), None)
+    path = _crate_metadata_path(root)
     if path is None:
         return None
     try:
@@ -198,14 +241,13 @@ def declared_label_input(
             labels = [output for output in outputs if _local_path(output.id) in expected]
             if not labels:
                 continue
-            if any(output.id not in has_parts or not _references(output, "exampleOfWork")
-                   for output in labels):
+            if any(output.id not in has_parts for output in labels):
                 continue
             # A root/image output is derived data, even alongside declared labels.
             if any(_local_path(output.id) in {root.name, "."} for output in outputs):
                 continue
-            objects = {_artifact_stem(value.id) for value in _references(action, "object")
-                       if _local_path(value.id) is not None}
+            input_names = (_input_file_name(value) for value in _references(action, "object"))
+            objects = {_artifact_stem(name) for name in input_names if name}
             bound = [item for item in candidates if item.transfer_artifact
                      and _artifact_stem(item.transfer_artifact) in objects]
             if len(bound) == 1:

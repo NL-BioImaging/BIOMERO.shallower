@@ -1,0 +1,239 @@
+{
+    "@context": [
+        "https://w3id.org/ro/crate/1.3/context",
+        {
+            "BioChemEntity": "https://schema.org/BioChemEntity",
+            "FBcv": "http://ontobee.org/ontology/FBcv/",
+            "LabProcess": "https://bioschemas.org/LabProcess",
+            "LabProtocol": "https://bioschemas.org/LabProtocol",
+            "Sample": "https://bioschemas.org/Sample",
+            "acquisition_method": {
+                "@reverse": "https://schema.org/result",
+                "@type": "@id"
+            },
+            "biological_entity": "https://schema.org/about",
+            "biosample": "http://purl.obolibrary.org/obo/OBI_0002648",
+            "channel": "https://www.openmicroscopy.org/Schemas/Documentation/Generated/OME-2016-06/ome_xsd.html#Channel",
+            "executesLabProtocol": "https://bioschemas.org/properties/executesLabProtocol",
+            "labEquipment": "https://bioschemas.org/properties/labEquipment",
+            "obo": "http://purl.obolibrary.org/obo/",
+            "organism_classification": "https://schema.org/taxonomicRange",
+            "preparation_method": "https://www.wikidata.org/wiki/Property:P1537",
+            "specimen": "http://purl.obolibrary.org/obo/HSO_0000308"
+        }
+    ],
+    "@graph": [
+        {
+            "@id": "ro-crate-metadata.json",
+            "@type": "CreativeWork",
+            "about": {
+                "@id": "./"
+            },
+            "conformsTo": {
+                "@id": "https://w3id.org/ro/crate/1.3"
+            }
+        },
+        {
+            "@id": "./",
+            "@type": "Dataset",
+            "conformsTo": [
+                {
+                    "@id": "https://w3id.org/workflowhub/workflow-ro-crate/1.1"
+                },
+                {
+                    "@id": "https://w3id.org/ro/wfrun/process/0.6"
+                },
+                {
+                    "@id": "https://w3id.org/ro/wfrun/workflow/0.6"
+                }
+            ],
+            "datePublished": "2026-12-15T11:29:39+00:00",
+            "description": "A run of the workflow config.yaml, with its data",
+            "hasPart": [
+                {
+                    "@id": "tile.ome.zarr/labels/cells/"
+                },
+                {
+                    "@id": "tile.tif"
+                },
+                {
+                    "@id": "config.yaml"
+                },
+                {
+                    "@id": "parameters.yaml"
+                },
+                {
+                    "@id": "README.md"
+                }
+            ],
+            "license": {
+                "@id": "https://creativecommons.org/licenses/by/4.0/"
+            },
+            "mainEntity": {
+                "@id": "config.yaml"
+            },
+            "mentions": {
+                "@id": "#run"
+            }
+        },
+        {
+            "@id": "https://creativecommons.org/licenses/by/4.0/",
+            "@type": "CreativeWork",
+            "description": "Creative Commons Attribution 4.0 International",
+            "name": "CC BY 4.0"
+        },
+        {
+            "@id": "tile.ome.zarr/labels/cells/",
+            "@type": "Dataset",
+            "conformsTo": {
+                "@id": "https://ngff.openmicroscopy.org/0.4/"
+            },
+            "description": "OME-Zarr image",
+            "name": "cells"
+        },
+        {
+            "@id": "https://ngff.openmicroscopy.org/0.4/",
+            "@type": [
+                "CreativeWork",
+                "Profile"
+            ],
+            "name": "OME-NGFF 0.4",
+            "version": "0.4"
+        },
+        {
+            "@id": "http://edamontology.org/format_3591",
+            "@type": "WebPage",
+            "name": "TIFF"
+        },
+        {
+            "@id": "tile.tif",
+            "@type": "File",
+            "contentSize": "4",
+            "description": "TIFF file",
+            "encodingFormat": [
+                "image/tiff",
+                {
+                    "@id": "http://edamontology.org/format_3591"
+                }
+            ],
+            "name": "tile.tif"
+        },
+        {
+            "@id": "https://doi.org/10.5281/zenodo.17652333",
+            "@type": "ComputerLanguage",
+            "alternateName": "Bilayers workflow specification",
+            "identifier": {
+                "@id": "https://doi.org/10.5281/zenodo.17652333"
+            },
+            "name": "Bilayers",
+            "url": "https://github.com/bilayer-containers/bilayers",
+            "version": "1.0.0rc1"
+        },
+        {
+            "@id": "config.yaml",
+            "@type": [
+                "File",
+                "SoftwareSourceCode",
+                "ComputationalWorkflow"
+            ],
+            "conformsTo": {
+                "@id": "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE"
+            },
+            "contentSize": "1206",
+            "description": "Bilayers workflow of Example segmentation",
+            "encodingFormat": [
+                "application/yaml",
+                {
+                    "@id": "http://edamontology.org/format_3750"
+                }
+            ],
+            "name": "config",
+            "programmingLanguage": {
+                "@id": "https://doi.org/10.5281/zenodo.17652333"
+            }
+        },
+        {
+            "@id": "https://w3id.org/workflowhub/workflow-ro-crate/1.1",
+            "@type": [
+                "CreativeWork",
+                "Profile"
+            ],
+            "name": "Workflow RO-Crate",
+            "version": "1.1"
+        },
+        {
+            "@id": "http://edamontology.org/format_3750",
+            "@type": "WebPage",
+            "name": "YAML"
+        },
+        {
+            "@id": "https://bioschemas.org/profiles/ComputationalWorkflow/1.0-RELEASE",
+            "@type": [
+                "CreativeWork",
+                "Profile"
+            ],
+            "name": "Bioschemas ComputationalWorkflow profile",
+            "version": "1.0-RELEASE"
+        },
+        {
+            "@id": "#run",
+            "@type": "CreateAction",
+            "description": "A run of the workflow config.yaml on 1 input(s), giving 1 result(s)",
+            "instrument": {
+                "@id": "config.yaml"
+            },
+            "name": "segmentation of tile.tif",
+            "object": {
+                "@id": "tile.tif"
+            },
+            "result": {
+                "@id": "tile.ome.zarr/labels/cells/"
+            }
+        },
+        {
+            "@id": "parameters.yaml",
+            "@type": "File",
+            "about": {
+                "@id": "#run"
+            },
+            "contentSize": "14",
+            "description": "The parameter values of the run",
+            "encodingFormat": [
+                "application/yaml",
+                {
+                    "@id": "http://edamontology.org/format_3750"
+                }
+            ],
+            "name": "parameters.yaml"
+        },
+        {
+            "@id": "https://w3id.org/ro/wfrun/process/0.6",
+            "@type": [
+                "CreativeWork",
+                "Profile"
+            ],
+            "name": "Process Run Crate",
+            "version": "0.6"
+        },
+        {
+            "@id": "https://w3id.org/ro/wfrun/workflow/0.6",
+            "@type": [
+                "CreativeWork",
+                "Profile"
+            ],
+            "name": "Workflow Run Crate",
+            "version": "0.6"
+        },
+        {
+            "@id": "README.md",
+            "@type": "File",
+            "about": {
+                "@id": "./"
+            },
+            "contentSize": "271",
+            "description": "What the crate holds",
+            "encodingFormat": "text/markdown",
+            "name": "README.md"
+        }
+    ]
+}

@@ -15,6 +15,12 @@ On Windows, activate with `.venv\Scripts\Activate.ps1` instead.
 Install the `identity` extra for real pixel hashing. Unit tests use injected
 identity providers so they do not require the full reader stack.
 
+The RO-Crate fixtures in `tests/fixtures/fair-metadata-integration/` are run
+crates written by the pinned fair-metadata-integration version of the `test`
+extra (Python 3.12 or newer). A test regenerates them when it is installed and
+fails if they drift; after raising the pin, regenerate them from the repository
+root with `python tests/fair_metadata_crates.py tests/fixtures/fair-metadata-integration`.
+
 ## Container smoke test
 
 The Dockerfile builds from this repository. Runtime dependencies are pinned

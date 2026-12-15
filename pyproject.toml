@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["biomero-schema>=0.3.0,<0.4", "numpy>=1.26.4,<3", "rocrate==0.16.0"]
+dependencies = ["biomero-schema>=0.3.0,<0.4", "numpy>=1.26.4,<3", "rocrate==0.17.0"]
 
 [project.urls]
 Repository = "https://github.com/NL-BioImaging/BIOMERO.shallower"
@@ -20,7 +20,8 @@ Documentation = "https://nl-bioimaging.github.io/BIOMERO.shallower/"
 
 [project.optional-dependencies]
 identity = ["iscc-bio[ome-zarr]==0.2.0"]
-test = ["pytest==8.4.2"]
+# fair-metadata-integration regenerates the RO-Crate test fixtures; it needs Python 3.12.
+test = ["pytest==8.4.2", "fair-metadata-integration==0.16.0; python_version >= '3.12'"]
 
 [project.scripts]
 biomero-shallower = "biomero_shallower.cli:main"

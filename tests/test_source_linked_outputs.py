@@ -44,8 +44,7 @@ def crate(root, manifest, *, input_name='input.tif', wrong_run=False, root_resul
          'object': [{'@id': input_name}],
          'result': [{'@id': output}] + ([{'@id': root.name}] if root_result else []),
          'biomero:workflowId': 'wrong' if wrong_run else str(manifest.workflow_id)},
-        {'@id': output, '@type': 'Dataset', 'exampleOfWork': {'@id': '#output'}},
-        {'@id': '#output', '@type': 'FormalParameter'},
+        {'@id': output, '@type': 'Dataset'},
         {'@id': input_name, '@type': 'File'},
     ]
     (root.parent / 'ro-crate-metadata.json').write_text(json.dumps({'@context': 'https://w3id.org/ro/crate/1.1/context', '@graph': graph}))
@@ -192,7 +191,7 @@ def test_crate_file_inventory_never_becomes_dangling_after_pruning(tmp_path):
     assert path.read_bytes() == original
 
 
-@pytest.mark.parametrize('invalid', ['missing_context', 'duplicate_id', 'duplicate_alias', 'unresolved_parameter'])
+@pytest.mark.parametrize('invalid', ['missing_context', 'duplicate_id', 'duplicate_alias', 'unresolved_input'])
 def test_invalid_crate_cannot_authorize_shallowing(tmp_path, invalid):
     root = tmp_path / 'result.zarr'
     _make_image(root, labels=('cells',))
@@ -208,7 +207,7 @@ def test_invalid_crate_cannot_authorize_shallowing(tmp_path, invalid):
             duplicate['@id'] = './#run'
         payload['@graph'].append(duplicate)
     else:
-        payload['@graph'] = [entry for entry in payload['@graph'] if entry['@id'] != '#output']
+        payload['@graph'] = [entry for entry in payload['@graph'] if entry['@id'] != 'input.tif']
     path.write_text(json.dumps(payload))
     original = path.read_bytes()
     report = normalize(root, manifest, identity_provider=LabelsOnly(_identity()))
