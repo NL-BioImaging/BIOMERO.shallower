@@ -13,7 +13,14 @@ python -m pytest tests -q
 
 On Windows, activate with `.venv\Scripts\Activate.ps1` instead.
 Install the `identity` extra for real pixel hashing. Unit tests use injected
-identity providers so they do not require the full reader stack.
+identity providers so they do not require the full reader stack; the few tests
+of real hashing skip without it, except in CI (`CI` set), where they fail.
+
+The RO-Crate fixtures in `tests/fixtures/fair-metadata-integration/` are run
+crates written by the pinned fair-metadata-integration version of the `test`
+extra (Python 3.12 or newer). A test regenerates them and fails if they drift
+or, from Python 3.12, if the package is missing. After raising the pin,
+regenerate them from the repository root with `python tests/fair_metadata_crates.py tests/fixtures/fair-metadata-integration`.
 
 ## Container smoke test
 

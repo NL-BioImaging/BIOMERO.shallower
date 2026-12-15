@@ -82,10 +82,17 @@ Shallow storage must be enabled by the calling deployment. The disabled route
 keeps full results and does no deduplication-only hashing or pruning.
 
 For enabled storage, usable RO-Crate label output links automatically select
-the known run input as image background. The supported graph connects a
-`CreateAction.object` input, its label-level `result`, the output's
-`exampleOfWork` parameter and the crate's `hasPart`. A root-level Zarr pointer
-alone is insufficient. Missing or unusable declarations fall through to the
+the known run input as image background. The run's `CreateAction` must list
+label nodes of the returned store (for example `tile.ome.zarr/labels/cells`) as
+its `result`, the crate's root must list them in `hasPart`, and its `object`
+must match exactly one run input by file name, ignoring a Zarr or TIFF
+extension (so `tile.tif` matches the converted `tile.ome.zarr`): an input
+copied into the crate by its path, a referenced input with a local `#` id by
+its `localPath` (or `name`). This is the run crate that
+[fair-metadata-integration](https://github.com/NL-BioImaging/fair-metadata-integration)
+writes. A crate that states a `biomero:workflowId` must state this run's. A
+result naming the whole store, also alongside its labels, or a root-level Zarr
+pointer alone is insufficient. Missing or unusable declarations fall through to the
 independent workflow setting; this requires an unambiguous transferred-input
 binding. Neither path calculates otherwise unused original-pixel fingerprints.
 New/changed labels and sidecars remain; other derived stores are retained.
