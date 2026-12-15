@@ -25,7 +25,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 import json
 import logging
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import Any
 from uuid import UUID, uuid4
 
@@ -223,7 +223,7 @@ def _plan_prune(decision: ReturnedZarrDecision, workflow_id: UUID | str) -> Prun
     input_sources, interchange_profile = _canonical_sources_of_match(
         root, decision.matched_inputs[0], image_nodes)
     manifest = _build_shallow_manifest(
-        decision, workflow_id, root, image_nodes, input_sources,
+        decision, workflow_id, root, image_nodes, label_nodes, input_sources,
         interchange_profile, returned_by_path)
 
     inherited_label_paths = frozenset(
@@ -392,35 +392,37 @@ def _canonical_sources_of_match(
 
 
 def _label_components_by_image(
-    decision: ReturnedZarrDecision, image_nodes: tuple[NgffNode, ...]
+    decision: ReturnedZarrDecision,
+    image_nodes: tuple[NgffNode, ...],
+    label_nodes: tuple[NgffNode, ...],
 ) -> dict[str, list[Any]]:
     """
-    Group the decision's label components under their unique parent image.
+    Group the decision's label components under the image that declares them.
+
+    Discovery records each label's declaring image, so this is one lookup per
+    label instead of a path comparison with every image of a Plate.
 
     Args:
         decision (ReturnedZarrDecision): The decision for the returned store.
         image_nodes (tuple[NgffNode, ...]): The discovered image nodes.
+        label_nodes (tuple[NgffNode, ...]): The discovered label nodes.
 
     Returns:
         dict[str, list[Any]]:
             The label components per image node path.
 
     Raises:
-        PixelIdentityError: If a label has no unique parent image.
+        PixelIdentityError: If a label is not declared by a discovered image.
     """
     components_by_image = {node.node_path: [] for node in image_nodes}
+    parent_by_label = {node.node_path: node.parent_image_node_path for node in label_nodes}
     for component in decision.label_components:
-        parents = [
-            node.node_path for node in image_nodes
-            if PurePosixPath(component.logical_node_path).is_relative_to(
-                PurePosixPath(join_node_path(node.node_path, LABELS_GROUP_NAME))
-            )
-        ]
-        if len(parents) != 1:
+        parent = parent_by_label.get(component.logical_node_path)
+        if parent not in components_by_image:
             raise PixelIdentityError(
                 f"Label has no unique parent image: {component.logical_node_path}"
             )
-        components_by_image[parents[0]].append(component)
+        components_by_image[parent].append(component)
     return components_by_image
 
 
@@ -454,6 +456,7 @@ def _build_shallow_manifest(
     workflow_id: UUID | str,
     root: Path,
     image_nodes: tuple[NgffNode, ...],
+    label_nodes: tuple[NgffNode, ...],
     input_sources: dict[str, Any],
     interchange_profile: str,
     returned_by_path: dict[str, Any],
@@ -466,6 +469,7 @@ def _build_shallow_manifest(
         workflow_id (UUID | str): The workflow the store belongs to.
         root (Path): The store root.
         image_nodes (tuple[NgffNode, ...]): The discovered image nodes.
+        label_nodes (tuple[NgffNode, ...]): The discovered label nodes.
         input_sources (dict[str, Any]): The canonical source per image node path.
         interchange_profile (str): The shared interchange profile.
         returned_by_path (dict[str, Any]): The returned pixel identity per
@@ -478,7 +482,7 @@ def _build_shallow_manifest(
     Raises:
         PixelIdentityError: If a label has no unique parent image.
     """
-    components_by_image = _label_components_by_image(decision, image_nodes)
+    components_by_image = _label_components_by_image(decision, image_nodes, label_nodes)
     image_graph_nodes = tuple(
         ShallowImageNode(
             id=f"image-{index}",
@@ -572,6 +576,9 @@ def _top_level_directories(root: Path, directories: Iterable[Path]) -> list[Path
     Keeping only top-level directories means a future nested declaration
     cannot cause the same subtree to be moved twice.
 
+    Each directory is checked against its own ancestors in a set, so a Plate
+    with thousands of omitted arrays is not compared pairwise.
+
     Args:
         root (Path): The store root.
         directories (Iterable[Path]): The candidate directories inside ``root``.
@@ -581,15 +588,14 @@ def _top_level_directories(root: Path, directories: Iterable[Path]) -> list[Path
             The directories that are not nested in another one.
     """
     top_level = []
+    kept = set()
     for directory in sorted(
         directories,
         key=lambda path: len(path.relative_to(root).parts),
     ):
-        if not any(
-            directory.is_relative_to(parent)
-            for parent in top_level
-        ):
+        if directory not in kept and kept.isdisjoint(directory.parents):
             top_level.append(directory)
+            kept.add(directory)
     return top_level
 
 

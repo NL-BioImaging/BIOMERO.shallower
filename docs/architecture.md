@@ -21,7 +21,9 @@ tasks, rather than trusting a batch file found in a workflow archive.
 2. Resolve input markers or artifact names and compare the returned root format
    with the canonical snapshot. If no compatible source remains, retain the full
    result without field discovery or pixel hashing. Otherwise discover nodes
-   and choose run-bound output interpretation, the independent workflow policy,
+   from the declared metadata (plate wells, well images, `labels` lists),
+   never by listing directories, so discovery scales with images and labels
+   rather than chunk files, and choose run-bound output interpretation, the independent workflow policy,
    or selected-resolution pixel comparison with semantic guards. Only comparison
    reads original pixels; label handling remains independent.
 3. Save original image attributes and every planned move in a durable sibling
@@ -47,7 +49,13 @@ journal is uncommitted; those arrays go back through `recover`. Recovery after
 a rollback restores the arrays, then the saved attributes, then deletes the
 shallow manifest and report. A valid committed report can be reused
 without generating identities again. The canonical store is never mutated or
-mounted by the Slurm helper. Returned symlink trees are rejected.
+mounted by the Slurm helper. A returned store containing a symlink is
+rejected before evaluation, and no metadata file is read through a link. The
+check lists every group and other directory and checks each array directory
+and its metadata files, but does not
+list an array's chunks or shards: a large Plate has hundreds of thousands of
+them, the transaction only renames whole array directories, and cleanup does
+not follow links.
 
 The completed workflow must have stopped writing its output before this stage.
 POSIX locks, atomic rename, and fsync on the mounted filesystem are required.
