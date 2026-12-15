@@ -271,6 +271,33 @@ def node_directory(root: Path, node_path: str) -> Path:
     return root.joinpath(*PurePosixPath(node_path).parts)
 
 
+def unlinked_node_directory(root: Path, node_path: str) -> Path:
+    """
+    Return the directory of a node path, refusing a path that runs through a symlink.
+
+    The store's symlink check does not list inside Zarr arrays, so a declared
+    node below an array directory is checked here before it is read or moved.
+
+    Args:
+        root (Path): The store root.
+        node_path (str): The node path relative to ``root``.
+
+    Returns:
+        Path:
+            The node directory.
+
+    Raises:
+        PixelIdentityError: If a directory on the path below ``root`` is a
+            symlink.
+    """
+    directory = root
+    for part in PurePosixPath(node_path).parts:
+        directory = directory / part
+        if directory.is_symlink():
+            raise PixelIdentityError(f"NGFF node path runs through a symlink: {node_path}")
+    return directory
+
+
 def write_attrs(node: Path, attrs: dict[str, Any]) -> None:
     """
     Atomically replace a node's NGFF attributes.

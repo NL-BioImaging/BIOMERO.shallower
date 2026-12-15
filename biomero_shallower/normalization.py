@@ -47,7 +47,7 @@ from .filesystem import resolve_move, sync_directory, write_json
 from .ngff import (
     LABELS_GROUP_NAME, PixelIdentityError, interchange_profile as node_profile,
     join_node_path, metadata_path, node_directory, read_attrs, safe_node_path,
-    write_attrs,
+    unlinked_node_directory, write_attrs,
 )
 from .output_declarations import references_omitted_files
 from .transaction import (
@@ -703,7 +703,7 @@ def _declared_image_dataset_directories(
 
     Raises:
         PixelIdentityError: If the multiscales or dataset metadata is missing,
-            malformed or escapes the store.
+            malformed, escapes the store or runs through a symlink.
     """
     image_node = node_directory(root, image_node_path)
     attrs = read_attrs(image_node)
@@ -732,7 +732,7 @@ def _declared_image_dataset_directories(
                     f"NGFF dataset path is missing: {image_node_path}"
                 )
             dataset_path = safe_node_path(dataset_path)
-            directory = node_directory(
+            directory = unlinked_node_directory(
                 root,
                 join_node_path(image_node_path, dataset_path),
             )

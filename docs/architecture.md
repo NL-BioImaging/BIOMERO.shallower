@@ -23,9 +23,10 @@ tasks, rather than trusting a batch file found in a workflow archive.
    result without field discovery or pixel hashing. Otherwise discover nodes
    from the declared metadata (plate wells, well images, `labels` lists),
    never by listing directories, so discovery scales with images and labels
-   rather than chunk files, and choose run-bound output interpretation, the independent workflow policy,
-   or selected-resolution pixel comparison with semantic guards. Only comparison
-   reads original pixels; label handling remains independent.
+   rather than chunk files. Then choose run-bound output interpretation, the
+   independent workflow policy, or selected-resolution pixel comparison with
+   semantic guards. Only comparison reads original pixels; label handling
+   remains independent.
 3. Save original image attributes and every planned move in a durable sibling
    `.STORE.biomero-prune-TOKEN/journal.json` before moving arrays.
 4. Move duplicate image arrays and inherited label trees into that sibling
@@ -50,12 +51,12 @@ a rollback restores the arrays, then the saved attributes, then deletes the
 shallow manifest and report. A valid committed report can be reused
 without generating identities again. The canonical store is never mutated or
 mounted by the Slurm helper. A returned store containing a symlink is
-rejected before evaluation, and no metadata file is read through a link. The
-check lists every group and other directory and checks each array directory
-and its metadata files, but does not
-list an array's chunks or shards: a large Plate has hundreds of thousands of
-them, the transaction only renames whole array directories, and cleanup does
-not follow links.
+rejected before evaluation. The check lists every group and other directory
+and checks each array directory and its metadata files, but does not list an
+array's chunks or shards: a large Plate has hundreds of thousands of them, the
+transaction only renames whole array directories, and cleanup does not follow
+links. Discovery and prune planning refuse any declared node or dataset path
+that runs through a symlink, which covers nodes below an array directory.
 
 The completed workflow must have stopped writing its output before this stage.
 POSIX locks, atomic rename, and fsync on the mounted filesystem are required.

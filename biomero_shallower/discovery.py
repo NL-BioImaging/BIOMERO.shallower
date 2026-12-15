@@ -25,8 +25,8 @@ from pathlib import Path
 from typing import Any, Literal
 
 from .ngff import (
-    LABELS_GROUP_NAME, PixelIdentityError, join_node_path, node_directory, read_attrs,
-    safe_node_path,
+    LABELS_GROUP_NAME, PixelIdentityError, join_node_path, read_attrs, safe_node_path,
+    unlinked_node_directory,
 )
 # Rollback folder names are owned by the prune journal; discovery must skip them
 # so it never walks (or returns stores found inside) a half-pruned tree.
@@ -68,10 +68,11 @@ def _discover_labels(root: Path, image_node_path: str) -> list[NgffNode]:
 
     Raises:
         PixelIdentityError: If the labels metadata is malformed, a label node
-            is duplicated or a label node has no multiscales metadata.
+            is duplicated, has no multiscales metadata or its path runs
+            through a symlink.
     """
-    image_node = node_directory(root, image_node_path)
-    labels_group = image_node / LABELS_GROUP_NAME
+    labels_group = unlinked_node_directory(
+        root, join_node_path(image_node_path, LABELS_GROUP_NAME))
     if not labels_group.is_dir():
         return []
     labels_attrs = read_attrs(labels_group)
@@ -92,7 +93,7 @@ def _discover_labels(root: Path, image_node_path: str) -> list[NgffNode]:
             raise PixelIdentityError(
                 f"Duplicate NGFF label node: {label_node_path}"
             )
-        label_attrs = read_attrs(node_directory(root, label_node_path))
+        label_attrs = read_attrs(unlinked_node_directory(root, label_node_path))
         if "multiscales" not in label_attrs:
             raise PixelIdentityError(
                 f"NGFF label node has no multiscales metadata: {label_node_path}"
@@ -121,7 +122,7 @@ def _plate_image_paths(root: Path, plate: Any) -> list[str]:
 
     Raises:
         PixelIdentityError: If the plate, well or image metadata is missing or
-            malformed.
+            malformed, or a well path runs through a symlink.
     """
     wells = plate.get("wells") if isinstance(plate, dict) else None
     if not isinstance(wells, list):
@@ -132,7 +133,7 @@ def _plate_image_paths(root: Path, plate: Any) -> list[str]:
         if not isinstance(well_path, str):
             raise PixelIdentityError("NGFF plate well path is missing")
         well_path = safe_node_path(well_path)
-        well_attrs = read_attrs(node_directory(root, well_path))
+        well_attrs = read_attrs(unlinked_node_directory(root, well_path))
         well_metadata = well_attrs.get("well")
         images = (
             well_metadata.get("images")
@@ -166,7 +167,8 @@ def discover_ngff_nodes(zarr_root: str | Path) -> tuple[NgffNode, ...]:
 
     Raises:
         PixelIdentityError: If the root is neither an image nor a plate, or an
-            image or label node is duplicated or invalid.
+            image or label node is duplicated, invalid or reached through a
+            symlink.
     """
     root = Path(zarr_root)
     attrs = read_attrs(root)
@@ -184,7 +186,7 @@ def discover_ngff_nodes(zarr_root: str | Path) -> tuple[NgffNode, ...]:
     for image_path in image_paths:
         if image_path in seen_images:
             raise PixelIdentityError(f"Duplicate NGFF image node: {image_path}")
-        image_attrs = read_attrs(node_directory(root, image_path))
+        image_attrs = read_attrs(unlinked_node_directory(root, image_path))
         if "multiscales" not in image_attrs:
             raise PixelIdentityError(
                 f"NGFF image node has no multiscales metadata: {image_path}"

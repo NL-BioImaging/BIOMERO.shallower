@@ -118,11 +118,10 @@ def test_move_and_replace_together_are_rejected(inherited_label_store):
 def test_moves_only_the_outermost_omitted_directories_shallowest_first(tmp_path):
     root = tmp_path / 'plate.zarr'
     inherited_label = root / 'A/1/0/labels/nuclei'
-    directories = {
-        root / 'A/1/0/0', root / 'A/1/0/1', inherited_label,
-        inherited_label / '0', root / 'A/1/0/labels/nuclei-extra/0',
-        root / 'B/1/0/0', root / 'B/1/0/0',
-    }
+    directories = [
+        root / 'B/1/0/0', root / 'A/1/0/0', root / 'A/1/0/1', inherited_label / '0',
+        inherited_label, root / 'A/1/0/labels/nuclei-extra/0', root / 'B/1/0/0',
+    ]
 
     top_level = _top_level_directories(root, directories)
 
@@ -130,5 +129,6 @@ def test_moves_only_the_outermost_omitted_directories_shallowest_first(tmp_path)
         root / 'A/1/0/0', root / 'A/1/0/1', inherited_label,
         root / 'A/1/0/labels/nuclei-extra/0', root / 'B/1/0/0',
     })
+    assert len(top_level) == 5
     depths = [len(path.relative_to(root).parts) for path in top_level]
     assert depths == sorted(depths)

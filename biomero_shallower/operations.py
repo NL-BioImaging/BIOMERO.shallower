@@ -464,6 +464,8 @@ def _reject_symlinks(root: Path) -> None:
     shards: listing them made the check scale with chunk files instead of
     nodes. Chunks are only ever read; whole array directories are renamed and
     cleanup does not follow links (`docs/architecture.md`, "Transaction").
+    A declared node or dataset below an array directory is not listed here;
+    discovery refuses its path if it runs through a link.
 
     Args:
         root (Path): The store directory to walk.

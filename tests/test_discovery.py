@@ -22,12 +22,16 @@ from types import SimpleNamespace
 import pytest
 
 from test_ngff05 import v3_metadata
-from test_result_zarr import _input, _make_image, _make_plate, _manifest, _write_json
+from test_result_zarr import (
+    _input, _make_image, _make_plate, _manifest, _plate_input, _write_json,
+)
 
 from biomero_shallower import operations
 from biomero_shallower.discovery import discover_ngff_nodes, find_returned_zarr_stores
 from biomero_shallower.ngff import PixelIdentityError, is_zarr_array
-from biomero_shallower.normalization import _label_components_by_image
+from biomero_shallower.normalization import (
+    _declared_image_dataset_directories, _label_components_by_image,
+)
 from biomero_shallower.operations import normalize
 from biomero_shallower.transaction import rollback_path
 
@@ -167,6 +171,7 @@ def test_array_detection_reads_v2_and_v3_metadata(tmp_path):
     "A/1/0/labels",           # a group directory
     "A/1/0/labels/cells/0",   # an array directory
     "A/1/0/0/.zarray",        # an array's metadata file
+    "A/1/0/0/.zattrs",        # an array's attributes file
     "A/1/0/.zattrs",          # a group's metadata file
     "notes.txt",              # an undeclared file
 ])
@@ -240,3 +245,48 @@ def test_undeclared_label_component_is_a_clear_error(tmp_path):
     with pytest.raises(PixelIdentityError,
                        match="Label has no unique parent image: B/1/0/labels/nuclei"):
         _label_components_by_image(decision, image_nodes, label_nodes)
+
+
+def _canonical_field_linked_below_an_array(tmp_path: Path) -> tuple[Path, Path]:
+    """A Plate whose row directory ``A`` holds array metadata, so the symlink
+    check does not list it, and whose field ``A/1/0`` links to a canonical image."""
+    root = _plate(tmp_path / "plate.zarr", "v2")
+    _write_json(root / "A" / ".zarray", {"zarr_format": 2})
+    canonical = tmp_path / "canonical" / "0"
+    canonical.parent.mkdir()
+    (root / "A/1/0").rename(canonical)
+    _symlink(root / "A/1/0", canonical)
+    return root, canonical
+
+
+def test_discovery_refuses_a_node_reached_through_a_symlink_below_an_array(tmp_path):
+    root, _canonical = _canonical_field_linked_below_an_array(tmp_path)
+
+    with pytest.raises(PixelIdentityError, match="runs through a symlink: A/1/0"):
+        discover_ngff_nodes(root)
+
+
+def test_normalize_never_moves_canonical_arrays_through_a_linked_field(tmp_path):
+    root, canonical = _canonical_field_linked_below_an_array(tmp_path)
+
+    report = normalize(root, _manifest(_plate_input()))
+
+    assert report.result == "kept-full"
+    assert "runs through a symlink" in report.reason
+    assert (canonical / "0" / ".zarray").is_file()
+    assert (canonical / "labels" / "cells" / "0" / ".zarray").is_file()
+
+
+def test_prune_planning_refuses_a_dataset_path_through_a_symlink(tmp_path):
+    root = tmp_path / "result.zarr"
+    _make_image(root)
+    attrs = json.loads((root / ".zattrs").read_text())
+    attrs["multiscales"][0]["datasets"] = [{"path": "levels/0"}]
+    (root / ".zattrs").write_text(json.dumps(attrs))
+    canonical = tmp_path / "canonical-levels"
+    canonical.mkdir()
+    (root / "0").rename(canonical / "0")
+    _symlink(root / "levels", canonical)
+
+    with pytest.raises(PixelIdentityError, match="runs through a symlink: levels/0"):
+        _declared_image_dataset_directories(root, ".")
