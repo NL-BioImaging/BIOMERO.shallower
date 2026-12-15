@@ -85,9 +85,10 @@ For enabled storage, usable RO-Crate label output links automatically select
 the known run input as image background. The run's `CreateAction` must list
 label nodes of the returned store (for example `tile.ome.zarr/labels/cells`) as
 its `result`, the crate's root must list them in `hasPart`, and its `object`
-must match exactly one run input by file name: an input copied into the crate
-by its path, a referenced input with a local `#` id by its `localPath` (or
-`name`). This is the run crate that
+must match exactly one run input by file name, ignoring a Zarr or TIFF
+extension (so `tile.tif` matches the converted `tile.ome.zarr`): an input
+copied into the crate by its path, a referenced input with a local `#` id by
+its `localPath` (or `name`). This is the run crate that
 [fair-metadata-integration](https://github.com/NL-BioImaging/fair-metadata-integration)
 writes. A crate that states a `biomero:workflowId` must state this run's. A
 result naming the whole store, also alongside its labels, or a root-level Zarr

@@ -18,7 +18,7 @@ import json
 import pytest
 
 from test_result_zarr import _make_image, _input, _manifest, _identity, IdentityProvider
-from test_pixel_identity import make_image
+from test_pixel_identity import make_image, requires_identity
 from biomero_shallower.output_declarations import references_omitted_files
 from biomero_shallower.operations import normalize, validate_report
 from biomero_shallower.result_zarr import evaluate_returned_zarr
@@ -99,6 +99,7 @@ def test_unusable_declaration_falls_back_without_dropping_pixels(tmp_path, inval
     assert (root / '0').is_dir()
 
 
+@requires_identity
 def test_missing_profile_refreshes_original_backing_and_caches_even_on_mismatch(tmp_path):
     source = tmp_path / '.processed/Image-1.ome.zarr'
     result = tmp_path / 'result.zarr'
@@ -146,6 +147,7 @@ def test_unbound_derived_image_is_retained_even_with_workflow_shortcut(tmp_path)
     assert decision.decision_basis == 'pixel-comparison'
 
 
+@requires_identity
 def test_returned_extra_coarser_level_uses_compatible_cached_resolution(tmp_path):
     from test_pixel_identity import generate
     source = tmp_path / 'input.zarr'

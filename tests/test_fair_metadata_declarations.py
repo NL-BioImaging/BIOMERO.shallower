@@ -14,6 +14,8 @@
 # limitations under the License.
 """Label declarations in crates written by fair-metadata-integration bind the run input."""
 import json
+import logging
+import sys
 from importlib.metadata import version
 
 import pytest
@@ -67,36 +69,76 @@ def test_referenced_input_label_crate_shallows_the_image(tmp_path):
     assert (run / 'measurements.csv').is_file()
 
 
+def edit_crate(run, edit):
+    """Apply ``edit`` to the run's crate graph and return the graph's entities by ID."""
+    path = run / CRATE_METADATA_NAME
+    metadata = json.loads(path.read_text(encoding='utf-8'))
+    edit({entity['@id']: entity for entity in metadata['@graph']}, metadata['@graph'])
+    path.write_text(json.dumps(metadata), encoding='utf-8')
+
+
 @pytest.mark.parametrize('workflow_id, declared', [('wrong', False), (None, True)])
 def test_crate_workflow_id_must_match_the_run(tmp_path, workflow_id, declared):
     run = place_fixture(tmp_path, 'label-referenced-input')
     manifest = _manifest(lazy_input(INPUT_NAME))
-    path = run / CRATE_METADATA_NAME
-    metadata = json.loads(path.read_text(encoding='utf-8'))
-    action = next(entity for entity in metadata['@graph'] if entity['@id'] == '#run')
-    action['biomero:workflowId'] = workflow_id or str(manifest.workflow_id)
-    path.write_text(json.dumps(metadata), encoding='utf-8')
+
+    def state_workflow_id(entities, graph):
+        entities['#run']['biomero:workflowId'] = workflow_id or str(manifest.workflow_id)
+
+    edit_crate(run, state_workflow_id)
     assert (declared_input(run, manifest=manifest) is not None) == declared
 
 
-def test_referenced_input_binds_by_local_path_not_by_id(tmp_path):
+def test_label_result_must_be_in_has_part(tmp_path, caplog):
+    run = place_fixture(tmp_path, 'label-referenced-input')
+    label_id = f'{STORE_NAME}/labels/{LABEL_NAME}/'
+
+    def drop_label_part(entities, graph):
+        # rocrate itself rejects an unlinked File or Dataset; another type reaches our check.
+        entities['./']['hasPart'].remove({'@id': label_id})
+        entities[label_id]['@type'] = 'CreativeWork'
+
+    edit_crate(run, drop_label_part)
+    with caplog.at_level(logging.DEBUG, logger='biomero_shallower.output_declarations'):
+        assert declared_input(run) is None
+    assert "not in the crate's hasPart" in caplog.text
+
+
+def test_inputs_differing_only_by_extension_are_ambiguous(tmp_path):
+    run = place_fixture(tmp_path, 'label-referenced-input')
+    converted = lazy_input(STORE_NAME)
+    converted = converted.model_copy(update={'ordinal': 1, 'selected_object_id': 2})
+    manifest = _manifest(lazy_input(INPUT_NAME), converted)
+    assert declared_input(run, manifest=manifest) is None
+
+
+def test_two_runs_declaring_the_labels_are_ambiguous(tmp_path):
+    run = place_fixture(tmp_path, 'label-referenced-input')
+
+    def add_second_run(entities, graph):
+        graph.append(dict(entities['#run'], **{'@id': '#run-2'}))
+
+    edit_crate(run, add_second_run)
+    assert declared_input(run) is None
+
+
+@pytest.mark.parametrize('kept', ['localPath', 'name'])
+def test_referenced_input_binds_by_local_path_or_name_not_by_id(tmp_path, kept):
     run = place_fixture(tmp_path, 'label-referenced-input')
     path = run / CRATE_METADATA_NAME
-    metadata = json.loads(path.read_text(encoding='utf-8'))
-    # A second input of the same name gets '#tile.tif-2'; its localPath still names it.
-    for entity in metadata['@graph']:
-        for key, value in entity.items():
-            if value == {'@id': '#tile.tif'}:
-                entity[key] = {'@id': '#tile.tif-2'}
-        if entity['@id'] == '#tile.tif':
-            entity['@id'] = '#tile.tif-2'
-            del entity['name']
-    path.write_text(json.dumps(metadata), encoding='utf-8')
+    # A second input of the same name gets '#tile.tif-2'; its localPath or name still names it.
+    path.write_text(path.read_text(encoding='utf-8').replace('"#tile.tif"', '"#tile.tif-2"'), encoding='utf-8')
+
+    def keep_one_location(entities, graph):
+        del entities['#tile.tif-2']['name' if kept == 'localPath' else 'localPath']
+
+    edit_crate(run, keep_one_location)
     assert declared_input(run) is not None
 
 
+@pytest.mark.skipif(sys.version_info < (3, 12), reason='fair-metadata-integration needs Python 3.12')
 def test_regenerated_crates_match_fixtures_and_decisions(tmp_path):
-    pytest.importorskip('fair_metadata_integration')
+    # The test extra installs it from Python 3.12: a missing package fails here.
     installed = version('fair-metadata-integration')
     assert installed == FMI_VERSION, (
         f'Fixtures come from fair-metadata-integration {FMI_VERSION}; regenerate them for {installed}')

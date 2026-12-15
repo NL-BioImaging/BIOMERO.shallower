@@ -14,14 +14,27 @@
 # limitations under the License.
 """Real decoded pixels: no filesystem checksum, aliases or unrelated levels."""
 import importlib
+import importlib.util
+import os
 import numpy as np
 import pytest
-import zarr
+
+try:
+    import zarr
+except ImportError:  # Without the identity extra; tests that need it skip.
+    zarr = None
 
 from biomero_shallower.pixel_identity import (
     IsccBioIdentityProvider, read_zarr_semantic_guard,
     read_zarr_comparison_levels, pixel_identities_match,
 )
+
+# Real pixel hashing needs the ``identity`` extra (zarr and iscc-bio). CI
+# installs it, so there a missing extra fails instead of skipping.
+HAS_IDENTITY_EXTRA = zarr is not None and importlib.util.find_spec('iscc_bio') is not None
+requires_identity = pytest.mark.skipif(not HAS_IDENTITY_EXTRA and not os.environ.get('CI'),
+                                       reason='needs the identity extra')
+pytestmark = requires_identity
 
 
 def make_image(path, version=2, axes=('t', 'c', 'z', 'y', 'x'), dtype='uint16'):
