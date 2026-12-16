@@ -33,7 +33,9 @@ from biomero_schema.zarr import (
 
 from . import __version__
 from .adapters import ADAPTERS, FORMAT_ADAPTERS
-from .ngff import PixelIdentityError, group_metadata, read_attrs
+from .ngff import (
+    NODE_METADATA_NAMES, PixelIdentityError, group_metadata, is_zarr_array, read_attrs,
+)
 from .evaluation import (
     BASIS_PIXEL_COMPARISON, BASIS_WORKFLOW_SETTING, OUTCOME_KEEP_FULL,
     REASON_NORMALIZATION_FAILED, REASON_UNSUPPORTED_CANONICAL_PROFILE, ReturnedZarrDecision,
@@ -456,18 +458,51 @@ def _reject_symlinks(root: Path) -> None:
     """
     Never traverse a link into a canonical store, even through metadata.
 
-    ``root`` itself was checked before the lock was taken.
+    ``root`` itself was checked before the lock was taken. The walk checks
+    every entry of every group and other directory, every array directory and
+    the metadata files inside it, but does not list an array's chunks or
+    shards: listing them made the check scale with chunk files instead of
+    nodes. Chunks are only ever read; whole array directories are renamed and
+    cleanup does not follow links (`docs/architecture.md`, "Transaction").
+    A declared node or dataset below an array directory is not listed here;
+    discovery refuses its path if it runs through a link.
 
     Args:
         root (Path): The store directory to walk.
 
     Raises:
-        ValueError: If the store contains a symlink.
+        ValueError: If the store contains a symlink outside array chunks.
     """
-    if root.is_dir():
-        for directory, dirs, names in os.walk(root):
-            if any((Path(directory) / name).is_symlink() for name in dirs + names):
-                raise ValueError("Returned Zarr contains a symlink")
+    if not root.is_dir():
+        return
+    pending = [root]
+    while pending:
+        with os.scandir(pending.pop()) as entries:
+            for entry in entries:
+                if entry.is_symlink():
+                    raise ValueError("Returned Zarr contains a symlink")
+                if entry.is_dir(follow_symlinks=False) and _is_listed_directory(Path(entry.path)):
+                    pending.append(entry.path)
+
+
+def _is_listed_directory(directory: Path) -> bool:
+    """
+    Whether the symlink check lists a directory: yes unless it is a Zarr array.
+
+    Args:
+        directory (Path): A directory inside the store, itself not a symlink.
+
+    Returns:
+        bool:
+            False for a Zarr array, whose chunks are not listed.
+
+    Raises:
+        ValueError: If a node metadata file in ``directory`` is a symlink;
+            checked before any metadata is read.
+    """
+    if any((directory / name).is_symlink() for name in NODE_METADATA_NAMES):
+        raise ValueError("Returned Zarr contains a symlink")
+    return not is_zarr_array(directory)
 
 
 def _adapter_for_store(root: Path, default: Any) -> Any:

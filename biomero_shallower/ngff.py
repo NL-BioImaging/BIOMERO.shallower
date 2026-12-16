@@ -30,6 +30,8 @@ class PixelIdentityError(RuntimeError):
 
 
 LABELS_GROUP_NAME = "labels"
+# Every metadata file a Zarr v2 or v3 node directory can hold.
+NODE_METADATA_NAMES = (".zarray", ".zattrs", ".zgroup", "zarr.json")
 
 
 def read_json_object(path: str | Path, description: str) -> dict[str, Any]:
@@ -111,6 +113,30 @@ def group_metadata(node: str | Path) -> tuple[Path, dict[str, Any], dict[str, An
     if not isinstance(ome, dict) or ome.get("version") != "0.5":
         raise PixelIdentityError(f"Only OME-Zarr 0.5/v3 metadata is supported: {path}")
     return path, doc, ome, 3
+
+
+def is_zarr_array(node: str | Path) -> bool:
+    """
+    Whether a directory is a Zarr array: ``.zarray`` (v2) or an array ``zarr.json`` (v3).
+
+    Args:
+        node (str | Path): The directory to check.
+
+    Returns:
+        bool:
+            True if the directory holds array metadata; False for groups, other
+            directories and unreadable metadata.
+    """
+    node = Path(node)
+    if (node / ".zarray").is_file():
+        return True
+    v3 = node / "zarr.json"
+    if not v3.is_file():
+        return False
+    try:
+        return read_json_object(v3, "Zarr node").get("node_type") == "array"
+    except PixelIdentityError:
+        return False
 
 
 def read_attrs(node: str | Path) -> dict[str, Any]:
@@ -243,6 +269,33 @@ def node_directory(root: Path, node_path: str) -> Path:
     if node_path == ".":
         return root
     return root.joinpath(*PurePosixPath(node_path).parts)
+
+
+def unlinked_node_directory(root: Path, node_path: str) -> Path:
+    """
+    Return the directory of a node path, refusing a path that runs through a symlink.
+
+    The store's symlink check does not list inside Zarr arrays, so a declared
+    node below an array directory is checked here before it is read or moved.
+
+    Args:
+        root (Path): The store root.
+        node_path (str): The node path relative to ``root``.
+
+    Returns:
+        Path:
+            The node directory.
+
+    Raises:
+        PixelIdentityError: If a directory on the path below ``root`` is a
+            symlink.
+    """
+    directory = root
+    for part in PurePosixPath(node_path).parts:
+        directory = directory / part
+        if directory.is_symlink():
+            raise PixelIdentityError(f"NGFF node path runs through a symlink: {node_path}")
+    return directory
 
 
 def write_attrs(node: Path, attrs: dict[str, Any]) -> None:

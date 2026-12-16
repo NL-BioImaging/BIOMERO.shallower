@@ -26,7 +26,7 @@ import pytest
 from test_result_zarr import IdentityProvider, _identity, _input, _make_image, _manifest
 
 from biomero_shallower.evaluation import evaluate_returned_zarr
-from biomero_shallower.normalization import normalize_returned_zarr
+from biomero_shallower.normalization import _top_level_directories, normalize_returned_zarr
 from biomero_shallower.pixel_identity import PixelIdentityError
 from biomero_shallower.transaction import JOURNAL_NAME
 
@@ -113,3 +113,22 @@ def test_move_and_replace_together_are_rejected(inherited_label_store):
     with pytest.raises(TypeError, match='not both'):
         normalize_returned_zarr(inherited_label_store.decision, WORKFLOW_ID,
                                 move=os.replace, replace=os.replace)
+
+
+def test_moves_only_the_outermost_omitted_directories_shallowest_first(tmp_path):
+    root = tmp_path / 'plate.zarr'
+    inherited_label = root / 'A/1/0/labels/nuclei'
+    directories = [
+        root / 'B/1/0/0', root / 'A/1/0/0', root / 'A/1/0/1', inherited_label / '0',
+        inherited_label, root / 'A/1/0/labels/nuclei-extra/0', root / 'B/1/0/0',
+    ]
+
+    top_level = _top_level_directories(root, directories)
+
+    assert sorted(top_level) == sorted({
+        root / 'A/1/0/0', root / 'A/1/0/1', inherited_label,
+        root / 'A/1/0/labels/nuclei-extra/0', root / 'B/1/0/0',
+    })
+    assert len(top_level) == 5
+    depths = [len(path.relative_to(root).parts) for path in top_level]
+    assert depths == sorted(depths)
