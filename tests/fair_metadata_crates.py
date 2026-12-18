@@ -31,7 +31,7 @@ from pathlib import Path
 
 from test_result_zarr import _make_image
 
-FMI_VERSION = '0.16.0'
+FMI_VERSION = '0.18.0'
 FIXTURES = Path(__file__).parent / 'fixtures' / 'fair-metadata-integration'
 CRATE_METADATA_NAME = 'ro-crate-metadata.json'
 INPUT_NAME = 'tile.tif'

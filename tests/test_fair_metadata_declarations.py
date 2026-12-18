@@ -19,6 +19,7 @@ import sys
 from importlib.metadata import version
 
 import pytest
+from fair_metadata_integration.reading import read_crate
 
 from fair_metadata_crates import (CRATE_METADATA_NAME, FIXTURES, FMI_VERSION, INPUT_NAME, LABEL_NAME,
                                   MASK_STORE_NAME, SCENARIOS, STORE_NAME, generate_crate, place_fixture,
@@ -26,7 +27,7 @@ from fair_metadata_crates import (CRATE_METADATA_NAME, FIXTURES, FMI_VERSION, IN
 from test_result_zarr import _identity, _manifest
 from test_source_linked_outputs import LabelsOnly, lazy_input
 from biomero_shallower.operations import normalize
-from biomero_shallower.output_declarations import declared_label_input
+from biomero_shallower.output_declarations import _crate_folder, declared_label_input
 
 LABEL_PATHS = (f'labels/{LABEL_NAME}',)
 # The returned store each scenario is checked on, and whether its labels are declared.
@@ -147,3 +148,20 @@ def test_regenerated_crates_match_fixtures_and_decisions(tmp_path):
         assert stable_metadata(run / CRATE_METADATA_NAME) == stable_metadata(
             FIXTURES / scenario / CRATE_METADATA_NAME), scenario
         assert_expected_declarations(run, scenario)
+
+
+def test_crate_folder_is_the_folder_of_the_crate_read_crate_reads(tmp_path):
+    # Label ids depend on where the crate is; this must follow read_crate's order.
+    store = tmp_path / STORE_NAME
+    store.mkdir()
+    for folder in (tmp_path, store):
+        crate = {'@context': 'https://w3id.org/ro/crate/1.1/context', '@graph': [
+            {'@id': CRATE_METADATA_NAME, '@type': 'CreativeWork', 'about': {'@id': './'}},
+            {'@id': './', '@type': 'Dataset', 'name': str(folder == store)}]}
+        (folder / CRATE_METADATA_NAME).write_text(json.dumps(crate), encoding='utf-8')
+    for expected in (tmp_path, store):
+        read = read_crate(store).root_dataset['name']
+        assert read == str(_crate_folder(store) == store)
+        assert _crate_folder(store) == expected
+        (expected / CRATE_METADATA_NAME).unlink()
+    assert read_crate(store) is None
