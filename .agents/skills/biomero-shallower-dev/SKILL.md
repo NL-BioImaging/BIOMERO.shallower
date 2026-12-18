@@ -84,7 +84,7 @@ The `biomero-shallower` entry point is `biomero_shallower.cli:main`.
 
 ## Testing
 
-Use Python 3.11 or newer (`pyproject.toml`):
+Use Python 3.12 or newer (`pyproject.toml`):
 
 ```sh
 python -m pip install -e '.[test]'

@@ -2,7 +2,7 @@
 
 ## Unit tests
 
-Create a repository-local virtual environment using Python 3.11 or newer:
+Create a repository-local virtual environment using Python 3.12 or newer:
 
 ```sh
 python -m venv .venv
@@ -17,9 +17,10 @@ identity providers so they do not require the full reader stack; the few tests
 of real hashing skip without it, except in CI (`CI` set), where they fail.
 
 The RO-Crate fixtures in `tests/fixtures/fair-metadata-integration/` are run
-crates written by the pinned fair-metadata-integration version of the `test`
-extra (Python 3.12 or newer). A test regenerates them and fails if they drift
-or, from Python 3.12, if the package is missing. After raising the pin,
+crates written by the fair-metadata-integration version named in
+`tests/fair_metadata_crates.py`, a runtime dependency that also provides the
+crate reader. A test regenerates them and fails if they drift. After raising
+the dependency,
 regenerate them from the repository root with `python tests/fair_metadata_crates.py tests/fixtures/fair-metadata-integration`.
 
 ## Container smoke test

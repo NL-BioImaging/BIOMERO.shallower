@@ -47,14 +47,14 @@
                     "@id": "https://w3id.org/ro/wfrun/workflow/0.6"
                 }
             ],
-            "datePublished": "2026-12-15T11:29:39+00:00",
+            "datePublished": "2026-12-18T12:57:15+00:00",
             "description": "A run of the workflow config.yaml, with its data",
             "hasPart": [
                 {
-                    "@id": "tile.ome.zarr/labels/cells/"
+                    "@id": "tile.tif"
                 },
                 {
-                    "@id": "tile.tif"
+                    "@id": "tile.ome.zarr/labels/cells/"
                 },
                 {
                     "@id": "config.yaml"
@@ -83,24 +83,6 @@
             "name": "CC BY 4.0"
         },
         {
-            "@id": "tile.ome.zarr/labels/cells/",
-            "@type": "Dataset",
-            "conformsTo": {
-                "@id": "https://ngff.openmicroscopy.org/0.4/"
-            },
-            "description": "OME-Zarr image",
-            "name": "cells"
-        },
-        {
-            "@id": "https://ngff.openmicroscopy.org/0.4/",
-            "@type": [
-                "CreativeWork",
-                "Profile"
-            ],
-            "name": "OME-NGFF 0.4",
-            "version": "0.4"
-        },
-        {
             "@id": "http://edamontology.org/format_3591",
             "@type": "WebPage",
             "name": "TIFF"
@@ -117,6 +99,24 @@
                 }
             ],
             "name": "tile.tif"
+        },
+        {
+            "@id": "tile.ome.zarr/labels/cells/",
+            "@type": "Dataset",
+            "conformsTo": {
+                "@id": "https://ngff.openmicroscopy.org/0.4/"
+            },
+            "description": "OME-Zarr image",
+            "name": "cells"
+        },
+        {
+            "@id": "https://ngff.openmicroscopy.org/0.4/",
+            "@type": [
+                "CreativeWork",
+                "Profile"
+            ],
+            "name": "OME-NGFF 0.4",
+            "version": "0.4"
         },
         {
             "@id": "https://doi.org/10.5281/zenodo.17652333",

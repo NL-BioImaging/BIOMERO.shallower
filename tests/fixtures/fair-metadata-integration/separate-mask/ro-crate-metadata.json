@@ -47,14 +47,14 @@
                     "@id": "https://w3id.org/ro/wfrun/workflow/0.6"
                 }
             ],
-            "datePublished": "2026-12-15T11:29:40+00:00",
+            "datePublished": "2026-12-18T12:57:16+00:00",
             "description": "A run of the workflow config.yaml, with its data",
             "hasPart": [
                 {
-                    "@id": "tile_mask.ome.zarr/"
+                    "@id": "#tile.tif"
                 },
                 {
-                    "@id": "#tile.tif"
+                    "@id": "tile_mask.ome.zarr/"
                 },
                 {
                     "@id": "config.yaml"
@@ -83,6 +83,25 @@
             "name": "CC BY 4.0"
         },
         {
+            "@id": "http://edamontology.org/format_3591",
+            "@type": "WebPage",
+            "name": "TIFF"
+        },
+        {
+            "@id": "#tile.tif",
+            "@type": "File",
+            "contentSize": "4",
+            "description": "TIFF file",
+            "encodingFormat": [
+                "image/tiff",
+                {
+                    "@id": "http://edamontology.org/format_3591"
+                }
+            ],
+            "localPath": "../input/tile.tif",
+            "name": "tile.tif"
+        },
+        {
             "@id": "http://edamontology.org/format_3915",
             "@type": "WebPage",
             "name": "Zarr"
@@ -107,25 +126,6 @@
             ],
             "name": "OME-NGFF 0.4",
             "version": "0.4"
-        },
-        {
-            "@id": "http://edamontology.org/format_3591",
-            "@type": "WebPage",
-            "name": "TIFF"
-        },
-        {
-            "@id": "#tile.tif",
-            "@type": "File",
-            "contentSize": "4",
-            "description": "TIFF file",
-            "encodingFormat": [
-                "image/tiff",
-                {
-                    "@id": "http://edamontology.org/format_3591"
-                }
-            ],
-            "localPath": "../input/tile.tif",
-            "name": "tile.tif"
         },
         {
             "@id": "https://doi.org/10.5281/zenodo.17652333",

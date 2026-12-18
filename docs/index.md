@@ -17,7 +17,7 @@ For feature flags, deployment, and image acquisition, see the
 
 ## Installation
 
-Python 3.11 or newer is required. Install the identity extra for real pixel
+Python 3.12 or newer is required. Install the identity extra for real pixel
 hashing:
 
 ```sh
@@ -27,7 +27,9 @@ biomero-shallower health
 ```
 
 The package requires published receipt-capable schema contracts,
-`biomero-schema>=0.3.0,<0.4`. The container pins the complete CPU identity
+`biomero-schema>=0.3.0,<0.4`, and reads RO-Crates with the shared reader of
+[fair-metadata-integration](https://github.com/NL-BioImaging/fair-metadata-integration)
+(`fair_metadata_integration.reading`). The container pins the complete CPU identity
 runtime in `requirements.lock`.
 
 ## Shallow one result
@@ -96,7 +98,8 @@ pointer alone is insufficient. Missing or unusable declarations fall through to 
 independent workflow setting; this requires an unambiguous transferred-input
 binding. Neither path calculates otherwise unused original-pixel fingerprints.
 New/changed labels and sidecars remain; other derived stores are retained.
-RO-Crate metadata is read locally with `rocrate`, including its standard
+RO-Crate metadata is read locally with fair-metadata-integration's reader on
+`rocrate`, including its standard
 `@context` and metadata descriptor; referenced URLs are not fetched.
 If a crate cannot be read unambiguously or explicitly inventories arrays that
 pruning would remove, the artifact stays full so its file references remain valid. The original crate is

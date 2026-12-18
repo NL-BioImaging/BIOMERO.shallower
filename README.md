@@ -36,7 +36,7 @@ mixed-format image/label trees and consolidated v3 metadata are retained in full
 
 ## Quick start
 
-Python 3.11 or newer:
+Python 3.12 or newer:
 
 ```sh
 pip install 'biomero-shallower[identity]'
