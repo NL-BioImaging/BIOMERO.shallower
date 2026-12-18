@@ -1,4 +1,5 @@
 # Python 3.12 Linux CPU identity runtime; exact transitive versions.
+# TODO before merging: pin the published fair-metadata-integration release with the crate reader here.
 aiobotocore==3.9.1
 aiohappyeyeballs==2.7.1
 aiohttp==3.14.3

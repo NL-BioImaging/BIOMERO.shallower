@@ -7,10 +7,18 @@ name = "biomero-shallower"
 dynamic = ["version"]
 description = "Filesystem shallowing of BIOMERO returned OME-Zarr"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
-dependencies = ["biomero-schema>=0.3.0,<0.4", "numpy>=1.26.4,<3", "rocrate==0.17.0"]
+# fair-metadata-integration provides the crate reader (fair_metadata_integration.reading); it needs Python 3.12.
+# TODO before merging: replace the direct reference by "fair-metadata-integration>=0.18.0,<0.19" once the
+# release with the reader is published (PyPI refuses direct references), and pin it in requirements.lock.
+dependencies = [
+    "biomero-schema>=0.3.0,<0.4",
+    "fair-metadata-integration @ git+https://github.com/NL-BioImaging/fair-metadata-integration@feature/crate-reader",
+    "numpy>=1.26.4,<3",
+    "rocrate==0.17.0",
+]
 
 [project.urls]
 Repository = "https://github.com/NL-BioImaging/BIOMERO.shallower"
@@ -20,8 +28,8 @@ Documentation = "https://nl-bioimaging.github.io/BIOMERO.shallower/"
 
 [project.optional-dependencies]
 identity = ["iscc-bio[ome-zarr]==0.2.0"]
-# fair-metadata-integration regenerates the RO-Crate test fixtures; it needs Python 3.12.
-test = ["pytest==8.4.2", "fair-metadata-integration==0.16.0; python_version >= '3.12'"]
+# The RO-Crate test fixtures are regenerated with the fair-metadata-integration runtime dependency.
+test = ["pytest==8.4.2"]
 
 [project.scripts]
 biomero-shallower = "biomero_shallower.cli:main"

@@ -14,58 +14,29 @@
 # limitations under the License.
 """Recognize run-bound label outputs; crate contents never define a deletion list."""
 
-import json
 import logging
 from pathlib import Path, PurePosixPath
 from typing import Any, Sequence
-from urllib.parse import unquote, urlsplit
 
+from fair_metadata_integration.reading import CRATE_METADATA_NAME, entity_path, read_crate
 from rocrate.model.entity import Entity
-from rocrate.rocrate import ROCrate
 from rocrate.utils import as_list
 
 logger = logging.getLogger(__name__)
 
-CRATE_METADATA_NAME = "ro-crate-metadata.json"
 
-
-def _crate_metadata_path(root: Path) -> Path | None:
+def _crate_folder(root: Path) -> Path:
     """
-    Return the crate describing a returned store: next to it, else inside it.
+    Return the folder of the crate ``read_crate(root)`` reads: next to the store, else inside it.
 
     Args:
         root (Path): The returned store directory.
 
     Returns:
-        Path | None:
-            The ``ro-crate-metadata.json`` file, or None if there is none.
+        Path:
+            The store's parent folder if it holds a crate, else the store.
     """
-    paths = (root.parent / CRATE_METADATA_NAME, root / CRATE_METADATA_NAME)
-    return next((path for path in paths if path.is_file()), None)
-
-
-def _read_crate(path: Path) -> ROCrate:
-    """
-    Load an RO-Crate, rejecting duplicate or ambiguous entity IDs.
-
-    Args:
-        path (Path): The ``ro-crate-metadata.json`` file.
-
-    Returns:
-        ROCrate:
-            The loaded crate.
-
-    Raises:
-        ValueError: If entity IDs are duplicated or ambiguous.
-    """
-    metadata = json.loads(path.read_text(encoding="utf-8"))
-    identifiers = [entry["@id"] for entry in metadata["@graph"]]
-    crate = ROCrate(metadata)
-    # Upstream silently replaces duplicate entities, including normalized IDs.
-    # Use its own ID resolution to reject this ambiguous decision evidence.
-    if len({crate.resolve_id(value) for value in identifiers}) != len(identifiers):
-        raise ValueError("Ambiguous RO-Crate entity IDs")
-    return crate
+    return root.parent if (root.parent / CRATE_METADATA_NAME).is_file() else root
 
 
 def _references(entity: Entity, key: str) -> list[Entity]:
@@ -89,26 +60,6 @@ def _references(entity: Entity, key: str) -> list[Entity]:
     return values
 
 
-def _local_path(value: str) -> str | None:
-    """
-    Return a normalized relative path, or None for URLs, absolute paths and escapes.
-
-    Args:
-        value (str): The identifier or URL to interpret.
-
-    Returns:
-        str | None:
-            The normalized relative POSIX path, or None if it is not local.
-    """
-    parsed = urlsplit(value)
-    if parsed.scheme or parsed.netloc or parsed.query or parsed.fragment:
-        return None
-    path = PurePosixPath(unquote(parsed.path))
-    if path.is_absolute() or ".." in path.parts or "\\" in str(path):
-        return None
-    return path.as_posix().rstrip("/")
-
-
 def _artifact_stem(value: str) -> str:
     """
     Return a file name without its Zarr or TIFF extension.
@@ -126,29 +77,6 @@ def _artifact_stem(value: str) -> str:
         if name.lower().endswith(suffix):
             return name[:-len(suffix)]
     return name
-
-
-def _input_file_name(entity: Entity) -> str | None:
-    """
-    Return the file name of a run input, in the crate or referenced outside it.
-
-    Args:
-        entity (Entity): A ``CreateAction.object`` entity.
-
-    Returns:
-        str | None:
-            The input's file name, or None for URLs and entities without a
-            usable location.
-    """
-    if not entity.id.startswith("#"):
-        return _local_path(entity.id)
-    # RO-Crate describes a file deliberately left outside the crate with a
-    # local '#' id and its location in 'localPath' (fair-metadata-integration
-    # does this for inputs it does not copy). Only its name binds the input.
-    location = entity.get("localPath") or entity.get("name")
-    if not isinstance(location, str) or not location:
-        return None
-    return PurePosixPath(location.replace("\\", "/")).name
 
 
 def same_input_artifact(left: str | None, right: str | None) -> bool:
@@ -182,17 +110,17 @@ def references_omitted_files(root: Path, omitted: Sequence[Path]) -> bool:
         bool:
             True if the crate references an omitted file, or cannot be read.
     """
-    path = _crate_metadata_path(root)
-    if path is None:
-        return False
     try:
-        crate = _read_crate(path)
-        omitted_paths = [PurePosixPath(item.relative_to(path.parent).as_posix()) for item in omitted]
+        crate = read_crate(root)
+        if crate is None:
+            return False
+        folder = _crate_folder(root)
+        omitted_paths = [PurePosixPath(item.relative_to(folder).as_posix()) for item in omitted]
         for entry in crate.get_entities():
             for values in (entry.id, entry.get("contentUrl"), entry.get("url")):
                 for value in as_list(values):
                     value = value.id if isinstance(value, Entity) else value
-                    local = _local_path(value) if isinstance(value, str) else None
+                    local = entity_path(value) if isinstance(value, str) else None
                     if local is not None and any(PurePosixPath(local).is_relative_to(item)
                                                  for item in omitted_paths):
                         return True
@@ -233,7 +161,7 @@ def _action_bound_input(
                      f"is not this run's {workflow_id}")
         return None
     outputs = _references(action, "result")
-    labels = [output.id for output in outputs if _local_path(output.id) in expected_labels]
+    labels = [output.id for output in outputs if entity_path(output.id) in expected_labels]
     if not labels:
         logger.debug(f"Skipping RO-Crate action {action.id}: no label of {root.name} among its results")
         return None
@@ -242,10 +170,10 @@ def _action_bound_input(
         logger.debug(f"Skipping RO-Crate action {action.id}: results {undeclared} are not in the crate's hasPart")
         return None
     # A root/image output is derived data, even alongside declared labels.
-    if any(_local_path(output.id) in {root.name, "."} for output in outputs):
+    if any(entity_path(output.id) in {root.name, "."} for output in outputs):
         logger.debug(f"Skipping RO-Crate action {action.id}: its result is the whole store {root.name}")
         return None
-    input_names = (_input_file_name(value) for value in _references(action, "object"))
+    input_names = (entity_path(value, name_only=True) for value in _references(action, "object"))
     objects = {_artifact_stem(name) for name in input_names if name}
     bound = [item for item in candidates if item.transfer_artifact
              and _artifact_stem(item.transfer_artifact) in objects]
@@ -280,19 +208,19 @@ def declared_label_input(
             The single bound canonical input, or None if the declarations are
             absent, ambiguous or unreadable.
     """
-    path = _crate_metadata_path(root)
-    if path is None:
-        logger.debug(f"No RO-Crate describes {root}")
-        return None
     try:
-        crate = _read_crate(path)
+        crate = read_crate(root)
+        if crate is None:
+            logger.debug(f"No RO-Crate describes {root}")
+            return None
+        path = _crate_folder(root) / CRATE_METADATA_NAME
         has_parts = {entity.id for entity in _references(crate.root_dataset, "hasPart")}
         expected_labels = {f"{root.name}/{label}" if path.parent == root.parent else label
                            for label in label_paths}
         bound_inputs = [_action_bound_input(action, root, manifest, candidates, expected_labels, has_parts)
                         for action in crate.get_by_type("CreateAction")]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
-        logger.debug(f"Ignoring unreadable RO-Crate {path}: {error}")
+        logger.debug(f"Ignoring unreadable RO-Crate of {root}: {error}")
         return None
     matches = [item for item in bound_inputs if item is not None]
     if len(matches) != 1:
